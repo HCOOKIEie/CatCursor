@@ -4,6 +4,7 @@ const {createCanvas} = require('@napi-rs/canvas');
 const fs = require('node:fs');
 const path = require('node:path');
 require('../../Resources/cat.js');
+const {stylePose} = require('./skins.cjs');
 const yarn = Function(fs.readFileSync('../../Resources/yarn.js','utf8')+';return createYarn()')();
 const out = process.argv[2];
 fs.mkdirSync(out,{recursive:true});
@@ -39,7 +40,13 @@ function clip(name,dirs,count,draw) {
     header.push('constexpr Clip '+name+'{'+[frames.length,dirs,count].join(',')+'};');
     for(let d=0;d<dirs;d++)for(let f=0;f<count;f++)draw(tau*d/dirs,f,count);
 }
-for(const coat of ['black','orange']) {
+// Keep atlas order, preference keys and the tray menu in sync.
+const coats = {black:'黑猫', orange:'橘猫', panda:'熊喵喵', maodie:'耄耋'};
+header.push('struct Coat {const char* key; const wchar_t* title;};\nconstexpr Coat coats[] = {');
+for(const [key,title] of Object.entries(coats))header.push('    {"'+key+'",L"'+title+'"},');
+header.push('};');
+for(const coat of Object.keys(coats)) {
+    console.log('Rendering',coat);
     if(coat==='orange')header.push('constexpr int coatOffset = '+frames.length+';');
     for(const [key,dirs,count] of [
         ['walk',16,24],['run',16,20],['idle',16,6],['stretch',16,8],
@@ -54,6 +61,7 @@ for(const coat of ['black','orange']) {
             const pose=key==='stretch'?CatClips.stretchAt(t,24):c.pose(t,yaw);
             pose.root.yaw+=yaw;
             if(key==='sleep')pose.fx.phase=t;
+            stylePose(coat,key,t,pose);
             capture(g=>CatRig.draw(g,pose,{coat}));
         });
     }
